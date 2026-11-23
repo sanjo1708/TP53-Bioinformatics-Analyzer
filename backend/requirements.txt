@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+python-multipart
+biopython
+numpy
+fpdf2
+requests
