@@ -11,6 +11,9 @@ from core.pairwise_aligner import run_pairwise
 from core.report_pdf import generate_pdf_report
 from core.sequence_fetcher import get_sequences
 
+#new 
+from core.msa_aligner import align_sequences
+
 
 app = FastAPI(
     title="Integrative Bioinformatics Analyzer",
@@ -32,7 +35,7 @@ def health():
 
 
 @app.post("/api/analyze")
-async def analyze(
+def analyze(
     accession_ids: Optional[str] = Form(default=None),
     fasta_file: Optional[UploadFile] = File(default=None),
     blast_file: Optional[UploadFile] = File(default=None),
@@ -41,7 +44,7 @@ async def analyze(
         if blast_file is not None:
             if not blast_file.filename.lower().endswith(".xml"):
                 raise HTTPException(status_code=400, detail="BLAST input must be an XML file")
-            xml_bytes = await blast_file.read()
+            xml_bytes = blast_file.read()
             blast_results = parse_blast_xml(xml_bytes)
             return {
                 "mode": "BLAST_XML",
@@ -54,7 +57,7 @@ async def analyze(
         if fasta_file is not None:
             if not fasta_file.filename.lower().endswith((".fasta", ".fa", ".fas")):
                 raise HTTPException(status_code=400, detail="Sequence input must be a FASTA file")
-            fasta_content = (await fasta_file.read()).decode("utf-8")
+            fasta_content = (fasta_file.read()).decode("utf-8")
 
         sequences = get_sequences(
             accession_ids=accession_ids,
@@ -80,6 +83,14 @@ async def analyze(
                 "basic_stats": basic_stats,
                 "pairwise": pairwise,
             }
+        # Sekuens dari accession UniProt selalu belum ter-align.
+        # FASTA upload dianggap sudah ter-align kalau panjangnya sama atau ada gap.
+        lengths = {len(s["sequence"]) for s in sequences}
+        already_aligned = fasta_content is not None and (
+            len(lengths) == 1 or any("-" in s["sequence"] for s in sequences)
+        )
+        if not already_aligned:
+            sequences = align_sequences(sequences)
 
         msa = analyze_msa(sequences)
         return {

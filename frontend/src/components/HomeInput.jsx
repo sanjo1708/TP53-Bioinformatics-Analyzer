@@ -1,25 +1,71 @@
 import { useRef, useState } from "react";
-import { Dna, FileCode2, UploadCloud } from "lucide-react";
+import { Dna, FileCode2, Plus, UploadCloud, X } from "lucide-react";
+
+const MAX_FIELDS = 10;
+const ACCESSION_PATTERN = /^[A-Za-z0-9_.-]+$/;
 
 export default function HomeInput({ onAccessions, onFile, onDemo }) {
   const [mode, setMode] = useState("sequence");
-  const [accessions, setAccessions] = useState("");
+  const [accessions, setAccessions] = useState([""]);
+  const [error, setError] = useState("");
   const inputRef = useRef(null);
 
+  function updateField(index, value) {
+    setAccessions((prev) => prev.map((item, i) => (i === index ? value : item)));
+    setError("");
+  }
+
+  function addField() {
+    setAccessions((prev) => (prev.length < MAX_FIELDS ? [...prev, ""] : prev));
+  }
+
+  function removeField(index) {
+    setAccessions((prev) => (prev.length === 1 ? [""] : prev.filter((_, i) => i !== index)));
+  }
+
+  // Kalau user paste "P04637, P02340" ke satu kolom, otomatis dipecah jadi beberapa kolom
+  function handlePaste(event, index) {
+    const text = event.clipboardData.getData("text");
+    const parts = text.split(/[\s,;]+/).filter(Boolean);
+    if (parts.length > 1) {
+      event.preventDefault();
+      setAccessions((prev) => {
+        const next = [...prev];
+        next.splice(index, 1, ...parts);
+        return next.slice(0, MAX_FIELDS);
+      });
+    }
+  }
+
+  function handleKeyDown(event, index) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (index === accessions.length - 1 && accessions[index].trim()) addField();
+    }
+  }
+
   function submitAccessions() {
-    const values = accessions.split(",").map((value) => value.trim()).filter(Boolean);
-    if (values.length) onAccessions(values);
+    const values = [...new Set(accessions.map((v) => v.trim()).filter(Boolean))];
+    if (!values.length) return setError("Isi minimal satu accession.");
+    const invalid = values.find((v) => !ACCESSION_PATTERN.test(v));
+    if (invalid) return setError(`Accession "${invalid}" tidak valid.`);
+    setError("");
+    onAccessions(values);
   }
 
   function acceptFile(file) {
     if (!file) return;
     const isFasta = /\.(fasta|fa|fas)$/i.test(file.name);
     const isXml = /\.xml$/i.test(file.name);
-    if ((mode === "sequence" && isFasta) || (mode === "blast" && isXml)) onFile(file);
+    if ((mode === "sequence" && isFasta) || (mode === "blast" && isXml)) {
+      setError("");
+      onFile(file);
+    } else {
+      setError(mode === "blast" ? "File harus berekstensi .xml" : "File harus .fasta, .fa, atau .fas");
+    }
   }
 
   function handleDrop(event) {
-    event.preventEventDefault?.();
     event.preventDefault();
     acceptFile(event.dataTransfer.files[0]);
   }
@@ -35,24 +81,48 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
       </div>
 
       <div className="mode-switch neu-pressed" role="tablist">
-        <button type="button" className={mode === "sequence" ? "active" : ""} onClick={() => setMode("sequence")}>
+        <button type="button" className={mode === "sequence" ? "active" : ""} onClick={() => { setMode("sequence"); setError(""); }}>
           <Dna size={16} /> Sequence / Accession
         </button>
-        <button type="button" className={mode === "blast" ? "active" : ""} onClick={() => setMode("blast")}>
+        <button type="button" className={mode === "blast" ? "active" : ""} onClick={() => { setMode("blast"); setError(""); }}>
           <FileCode2 size={16} /> BLAST XML
         </button>
       </div>
 
       {mode === "sequence" ? (
         <>
-          <label className="field-label" htmlFor="accessions">Accession atau UniProt ID</label>
-          <textarea
-            id="accessions"
-            className="neu-pressed accession-input"
-            value={accessions}
-            onChange={(event) => setAccessions(event.target.value)}
-            placeholder="P04637, P02340"
-          />
+          <span className="field-label">Accession atau UniProt ID</span>
+          <div className="accession-list">
+            {accessions.map((value, index) => (
+              <div className="accession-row" key={index}>
+                <input
+                  className="neu-pressed accession-field"
+                  value={value}
+                  placeholder={index === 0 ? "P04637" : "P02340"}
+                  aria-label={`Accession ${index + 1}`}
+                  onChange={(e) => updateField(index, e.target.value)}
+                  onPaste={(e) => handlePaste(e, index)}
+                  onKeyDown={(e) => handleKeyDown(e, index)}
+                />
+                {accessions.length > 1 && (
+                  <button type="button" className="neu-button icon-button" onClick={() => removeField(index)} aria-label={`Hapus accession ${index + 1}`}>
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              className="neu-button add-field-button"
+              onClick={addField}
+              disabled={accessions.length >= MAX_FIELDS}
+            >
+              <Plus size={16} /> Tambah accession
+            </button>
+          </div>
+
+          {error && <p className="form-error" role="alert">{error}</p>}
+
           <button type="button" className="neu-button analyze-button" onClick={submitAccessions}>
             Analisis accession
           </button>
@@ -61,7 +131,7 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
           <button
             type="button"
             className="drop-zone neu-pressed"
-            onDragOver={(event) => event.preventDefault()}
+            onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
             onClick={() => inputRef.current?.click()}
           >
@@ -71,17 +141,20 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
           </button>
         </>
       ) : (
-        <button
-          type="button"
-          className="drop-zone blast-drop neu-pressed"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
-        >
-          <FileCode2 size={32} />
-          <b>Unggah NCBI BLAST XML</b>
-          <small>Pilih atau seret file .xml</small>
-        </button>
+        <>
+          <button
+            type="button"
+            className="drop-zone blast-drop neu-pressed"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={handleDrop}
+            onClick={() => inputRef.current?.click()}
+          >
+            <FileCode2 size={32} />
+            <b>Unggah NCBI BLAST XML</b>
+            <small>Pilih atau seret file .xml</small>
+          </button>
+          {error && <p className="form-error" role="alert">{error}</p>}
+        </>
       )}
 
       <input
@@ -89,7 +162,10 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
         type="file"
         accept={mode === "blast" ? ".xml" : ".fasta,.fa,.fas"}
         hidden
-        onChange={(event) => acceptFile(event.target.files[0])}
+        onChange={(e) => {
+          acceptFile(e.target.files[0]);
+          e.target.value = ""; // supaya file yang sama bisa dipilih ulang
+        }}
       />
 
       <div className="demo-section">
