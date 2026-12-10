@@ -113,7 +113,7 @@ button { cursor: pointer; }
 .pairwise-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
 .alignment-scroll { overflow-x: auto; padding: 18px 12px 12px 0; }
 .alignment-row { display: grid; grid-template-columns: 72px max-content; align-items: center; min-height: 36px; }
-.alignment-row code { font-family: "JetBrains Mono", "Fira Code", monospace; color: #334155; letter-spacing: .04em; }
+.alignment-row code { font-family: "JetBrains Mono", "Fira Code", monospace; color: #334155; letter-spacing: .04em; white-space: pre; }
 .row-label { color: #94a3b8; font-size: 11px; font-weight: 800; }
 .consensus-row code { color: #84cc16; }
 .alignment-legend { display: flex; gap: 18px; color: #64748b; font-size: 12px; margin-top: 10px; }
@@ -163,3 +163,22 @@ td small { display: block; color: #94a3b8; margin-top: 3px; }
   .blast-toolbar { align-items: flex-start; flex-direction: column; gap: 12px; }
   .search-box { width: 100%; }
 }
+
+.alignment-row code { white-space: pre; }
+
+.aa-star { color: #65a30d; font-weight: 700; }
+.aa-colon { color: #0284c7; }
+.aa-dot { color: #ea580c; }
+.aa-none { color: #94a3b8; }
+
+.note { color: #64748b; font-size: 13px; margin: 12px 4px 0; }
+.region-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.region-box { border-radius: 16px; padding: 18px; }
+.region-box p { margin: 0 0 4px; color: #64748b; font-size: 12px; }
+.region-box strong { font-size: 26px; }
+.region-box small { display: block; color: #94a3b8; margin-top: 4px; }
+
+.identity-table, .sub-table { min-width: 0; }
+.identity-table th, .identity-table td, .sub-table th, .sub-table td { text-align: center; padding: 8px 10px; }
+.identity-table td, .sub-table td { font-family: "JetBrains Mono", "Fira Code", monospace; }
+.blast-chart { height: 260px; margin-bottom: 18px; }

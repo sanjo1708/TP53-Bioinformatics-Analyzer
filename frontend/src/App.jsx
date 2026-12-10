@@ -7,19 +7,26 @@ import BasicStatsTab from "./components/BasicStatsTab";
 import PairwiseTab from "./components/PairwiseTab";
 import MsaTab from "./components/MsaTab";
 import BlastTab from "./components/BlastTab";
-import mockData from "./mockData";
 
-const API_URL = "http://localhost:8000/api/analyze";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const REQUEST_TIMEOUT = 240000; // align via EBI bisa memakan waktu
+
+function errorMessage(error) {
+  const detail = error.response?.data?.detail;
+  if (detail) return typeof detail === "string" ? detail : JSON.stringify(detail);
+  if (error.code === "ERR_NETWORK") return "Backend tidak bisa dihubungi. Pastikan uvicorn sedang berjalan.";
+  return error.message || "Terjadi kesalahan tak dikenal.";
+}
 
 function normalizeAnalysis(data) {
   if (data.mode === "BLAST_XML") {
-    const blastSummary = data.blast_results?.summary || {};
     return {
       mode: "BLAST_XML",
       queryId: data.query_id,
       sequenceCount: 0,
       defaultTab: "blast",
       rawData: data,
+      blastSummary: data.blast_results?.summary || {},
       blastHits: (data.blast_results?.hits || []).map((hit) => ({
         accession: hit.accession,
         organism: hit.organism,
@@ -29,7 +36,6 @@ function normalizeAnalysis(data) {
         evalue: hit.e_value,
         bitScore: hit.bit_score,
       })),
-      blastSummary,
     };
   }
 
@@ -44,81 +50,42 @@ function normalizeAnalysis(data) {
       length: data.basic_stats?.length,
       molecularWeight: data.basic_stats?.molecular_weight,
       pi: data.basic_stats?.isoelectric_point,
-      aminoAcids: (data.basic_stats?.amino_acid_composition || []).map(
-        (item) => [item.aa, item.count],
-      ),
+      aminoAcids: (data.basic_stats?.amino_acid_composition || []).map((i) => [i.aa, i.count]),
     },
-    pairwise: data.pairwise
-      ? {
-          score: data.pairwise.global?.score,
-          identity: `${data.pairwise.global?.identity_pct}%`,
-          global: data.pairwise.global?.aligned_seq1,
-          local: data.pairwise.local?.aligned_seq1,
-          globalComp: data.pairwise.global?.aligned_seq2,
-          consensus: data.pairwise.global?.match_line,
-        }
-      : undefined,
-    msa: data.msa
-      ? {
-          rows: data.msa.alignment_rows.map((row) => ({
-            name: row.id,
-            sequence: row.sequence,
-          })),
-          conservation: data.msa.conservation_profile.map((item) => ({
-            position: item.position,
-            score: item.score,
-          })),
-          consensus: data.msa.consensus_string,
-        }
-      : undefined,
+    pairwise: data.pairwise,
+    msa: data.msa && {
+      rows: data.msa.alignment_rows.map((row) => ({ name: row.label || row.id, sequence: row.sequence })),
+      conservation: data.msa.conservation_profile,
+      consensus: data.msa.consensus_string,
+      summary: data.msa.summary,
+      identity: data.msa.identity_matrix,
+      substitutions: data.msa.substitutions,
+    },
   };
-}
-
-export async function analyzeByAccessions(accessions) {
-  try {
-    const formData = new FormData();
-    formData.append("accession_ids", accessions.join(","));
-    const response = await axios.post(API_URL, formData);
-    return normalizeAnalysis(response.data);
-  } catch {
-    const key = accessions.length === 1 ? "oneSeq" : accessions.length === 2 ? "twoSeq" : "msa";
-    return mockData[key];
-  }
-}
-
-export async function analyzeByFile(file) {
-  try {
-    const formData = new FormData();
-    formData.append(file.name.toLowerCase().endsWith(".xml") ? "blast_file" : "fasta_file", file);
-    const response = await axios.post(API_URL, formData);
-    return normalizeAnalysis(response.data);
-  } catch {
-    return file.name.toLowerCase().endsWith(".xml") ? mockData.blast : mockData.msa;
-  }
 }
 
 function AnalysisDashboard({ result, onReset }) {
   const [activeTab, setActiveTab] = useState(result.defaultTab);
-  const sequenceCount = result.sequenceCount;
-  const mode = result.mode;
   const [exporting, setExporting] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const { sequenceCount, mode } = result;
 
   async function exportPdf() {
     setExporting(true);
+    setPdfError("");
     try {
-      const response = await axios.post(
-        "http://localhost:8000/api/export-pdf",
-        result.rawData || result,
-        { responseType: "blob" },
-      );
+      const response = await axios.post(`${API_BASE}/api/export-pdf`, result.rawData, {
+        responseType: "blob",
+        timeout: REQUEST_TIMEOUT,
+      });
       const url = window.URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
       link.download = "bioinformatics_report.pdf";
       link.click();
       window.URL.revokeObjectURL(url);
-    } catch {
-      window.print();
+    } catch (error) {
+      setPdfError("Gagal membuat PDF: " + errorMessage(error));
     } finally {
       setExporting(false);
     }
@@ -138,7 +105,10 @@ function AnalysisDashboard({ result, onReset }) {
         <div>
           <p className="eyebrow">TP53 Bio-Analyzer</p>
           <h1>Hasil Analisis</h1>
-          <div className="query-badge">{result.queryId} <span>•</span> {sequenceCount} sekuens</div>
+          <div className="query-badge">
+            {result.queryId} <span>•</span>{" "}
+            {mode === "BLAST_XML" ? `${result.blastHits.length} hit` : `${sequenceCount} sekuens`}
+          </div>
         </div>
         <div className="header-actions">
           <button className="neu-button" type="button" onClick={exportPdf} disabled={exporting}>
@@ -149,6 +119,7 @@ function AnalysisDashboard({ result, onReset }) {
           </button>
         </div>
       </header>
+      {pdfError && <p className="form-error" role="alert">{pdfError}</p>}
 
       <SummaryCards result={result} />
 
@@ -182,40 +153,46 @@ export default function App() {
   const [view, setView] = useState("home");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  async function runDemo(mode) {
+  async function run(task) {
     setLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    const data = mockData[mode];
-    setResult(data);
-    setView("analysis");
-    setLoading(false);
+    setError("");
+    try {
+      setResult(normalizeAnalysis(await task()));
+      setView("analysis");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
   }
 
-  async function handleAccessions(accessions) {
-    setLoading(true);
-    const data = await analyzeByAccessions(accessions);
-    setResult(data);
-    setView("analysis");
-    setLoading(false);
-  }
+  const post = async (formData) =>
+    (await axios.post(`${API_BASE}/api/analyze`, formData, { timeout: REQUEST_TIMEOUT })).data;
 
-  async function handleFile(file) {
-    setLoading(true);
-    const data = await analyzeByFile(file);
-    setResult(data);
-    setView("analysis");
-    setLoading(false);
-  }
+  const handleAccessions = (accessions) =>
+    run(() => {
+      const formData = new FormData();
+      formData.append("accession_ids", accessions.join(","));
+      return post(formData);
+    });
+
+  const handleFile = (file) =>
+    run(() => {
+      const formData = new FormData();
+      formData.append(file.name.toLowerCase().endsWith(".xml") ? "blast_file" : "fasta_file", file);
+      return post(formData);
+    });
+
+  const runDemo = (kind) =>
+    run(async () => (await axios.get(`${API_BASE}/api/demo/${kind}`, { timeout: REQUEST_TIMEOUT })).data);
 
   if (view === "analysis" && result) {
     return (
       <AnalysisDashboard
         result={result}
-        onReset={() => {
-          setView("home");
-          setResult(null);
-        }}
+        onReset={() => { setView("home"); setResult(null); setError(""); }}
       />
     );
   }
@@ -225,14 +202,10 @@ export default function App() {
       {loading && (
         <div className="loading-overlay" role="status">
           <LoaderCircle className="spin" size={38} />
-          <span>Menganalisis sekuens...</span>
+          <span>Menganalisis sekuens... (3+ sekuens bisa 10–60 detik karena di-align lewat Clustal Omega)</span>
         </div>
       )}
-      <HomeInput
-        onAccessions={handleAccessions}
-        onFile={handleFile}
-        onDemo={runDemo}
-      />
+      <HomeInput onAccessions={handleAccessions} onFile={handleFile} onDemo={runDemo} serverError={error} />
     </main>
   );
 }

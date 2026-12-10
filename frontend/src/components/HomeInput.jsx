@@ -4,7 +4,7 @@ import { Dna, FileCode2, Plus, UploadCloud, X } from "lucide-react";
 const MAX_FIELDS = 10;
 const ACCESSION_PATTERN = /^[A-Za-z0-9_.-]+$/;
 
-export default function HomeInput({ onAccessions, onFile, onDemo }) {
+export default function HomeInput({ onAccessions, onFile, onDemo, serverError }) {
   const [mode, setMode] = useState("sequence");
   const [accessions, setAccessions] = useState([""]);
   const [error, setError] = useState("");
@@ -121,7 +121,7 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
             </button>
           </div>
 
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {(error || serverError) && <p className="form-error" role="alert">{error || serverError}</p>}
 
           <button type="button" className="neu-button analyze-button" onClick={submitAccessions}>
             Analisis accession
@@ -153,7 +153,7 @@ export default function HomeInput({ onAccessions, onFile, onDemo }) {
             <b>Unggah NCBI BLAST XML</b>
             <small>Pilih atau seret file .xml</small>
           </button>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {(error || serverError) && <p className="form-error" role="alert">{error || serverError}</p>}
         </>
       )}
 

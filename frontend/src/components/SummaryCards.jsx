@@ -1,28 +1,38 @@
 import { Binary, ChartNoAxesCombined, Layers3, LocateFixed, Ruler, Weight } from "lucide-react";
 
+const show = (value, suffix = "") => (value === null || value === undefined ? "–" : `${value}${suffix}`);
+
 export default function SummaryCards({ result }) {
-  let cards = [];
+  let cards;
 
   if (result.mode === "BLAST_XML") {
+    const s = result.blastSummary;
     cards = [
-      { label: "Total Hits", value: result.blastHits.length, icon: Layers3, color: "lime" },
-      { label: "Top Hit Organism", value: result.blastHits[0]?.organism, icon: Binary, color: "blue" },
-      { label: "Lowest E-value", value: result.blastHits[0]?.evalue, icon: ChartNoAxesCombined, color: "peach" },
-      { label: "Max Bit Score", value: result.blastHits[0]?.bitScore, icon: LocateFixed, color: "lime" },
+      { label: "Total Hits", value: show(s.total_hits ?? result.blastHits.length), icon: Layers3, color: "lime" },
+      { label: "Top Hit Organism", value: show(s.top_organism), icon: Binary, color: "blue" },
+      { label: "Lowest E-value", value: show(s.lowest_evalue), icon: ChartNoAxesCombined, color: "peach" },
+      { label: "Max Bit Score", value: show(s.max_bit_score), icon: LocateFixed, color: "lime" },
     ];
-  } else if (result.sequenceCount >= 3) {
+  } else if (result.msa) {
+    const s = result.msa.summary;
     cards = [
-      { label: "Rata-rata Konservasi", value: "78.4%", icon: ChartNoAxesCombined, color: "lime" },
-      { label: "Jumlah Sekuens", value: result.sequenceCount, icon: Layers3, color: "blue" },
-      { label: "Panjang Alignment", value: "393 aa", icon: Ruler, color: "peach" },
-      { label: "Posisi 100% Konservatif", value: "245", icon: LocateFixed, color: "lime" },
+      { label: "Rata-rata Konservasi", value: show(s.average_conservation, "%"), icon: ChartNoAxesCombined, color: "lime" },
+      { label: "Jumlah Sekuens", value: show(s.sequence_count), icon: Layers3, color: "blue" },
+      { label: "Panjang Alignment", value: show(s.alignment_length, " kolom"), icon: Ruler, color: "peach" },
+      { label: "Posisi 100% Konservatif", value: show(s.fully_conserved_positions), icon: LocateFixed, color: "lime" },
     ];
   } else {
+    const b = result.basicStats;
     cards = [
-      { label: "Sequence Length", value: `${result.basicStats.length} aa`, icon: Ruler, color: "lime" },
-      { label: "Molecular Weight", value: `${result.basicStats.molecularWeight.toLocaleString()} Da`, icon: Weight, color: "blue" },
-      { label: "Isoelectric Point", value: result.basicStats.pi, icon: ChartNoAxesCombined, color: "peach" },
-      { label: result.sequenceCount === 2 ? "Identity" : "Amino Acids", value: result.sequenceCount === 2 ? result.pairwise.identity : "20 types", icon: LocateFixed, color: "lime" },
+      { label: "Sequence Length", value: show(b.length, " aa"), icon: Ruler, color: "lime" },
+      { label: "Molecular Weight", value: show(b.molecularWeight?.toLocaleString(), " Da"), icon: Weight, color: "blue" },
+      { label: "Isoelectric Point", value: show(b.pi), icon: ChartNoAxesCombined, color: "peach" },
+      {
+        label: result.pairwise ? "Identity (global)" : "Amino Acids",
+        value: result.pairwise ? show(result.pairwise.global.identity_pct, "%") : "20 types",
+        icon: LocateFixed,
+        color: "lime",
+      },
     ];
   }
 
