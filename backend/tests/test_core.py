@@ -28,3 +28,18 @@ def test_identity_matrix_diagonal_is_100():
 def test_substitutions_listed():
     r = analyze_msa(_seqs("ACDE", "ACDF", "ACDE"))
     assert [s["position"] for s in r["substitutions"]] == [4]
+
+from core.basic_stats import analyze_basic_stats
+
+
+def test_basic_stats_covers_every_sequence():
+    seqs = _seqs("ACDEFGHIK", "ACDEFG", "ACD")
+    r = analyze_basic_stats(seqs)
+    assert [s["length"] for s in r["sequences"]] == [9, 6, 3]
+    assert r["average"]["length"] == 6.0
+
+
+def test_basic_stats_no_average_for_two():
+    r = analyze_basic_stats(_seqs("ACDEFGHIK", "ACDEFG"))
+    assert len(r["sequences"]) == 2
+    assert r["average"] is None

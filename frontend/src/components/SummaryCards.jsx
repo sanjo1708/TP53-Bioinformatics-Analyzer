@@ -22,16 +22,31 @@ export default function SummaryCards({ result }) {
       { label: "Posisi 100% Konservatif", value: show(s.fully_conserved_positions), icon: LocateFixed, color: "lime" },
     ];
   } else {
-    const b = result.basicStats;
+    const items = result.basicStats.items;
+    const [a, b] = items;
+    const pair = items.length === 2;
     cards = [
-      { label: "Sequence Length", value: show(b.length, " aa"), icon: Ruler, color: "lime" },
-      { label: "Molecular Weight", value: show(b.molecularWeight?.toLocaleString(), " Da"), icon: Weight, color: "blue" },
-      { label: "Isoelectric Point", value: show(b.pi), icon: ChartNoAxesCombined, color: "peach" },
+      {
+        label: pair ? "Length (A / B)" : "Sequence Length",
+        value: pair ? `${a.length} / ${b.length} aa` : show(a.length, " aa"),
+        icon: Ruler, color: "lime",
+      },
+      {
+        label: pair ? "MW (A / B)" : "Molecular Weight",
+        value: pair
+          ? `${(a.molecular_weight / 1000).toFixed(1)} / ${(b.molecular_weight / 1000).toFixed(1)} kDa`
+          : show(a.molecular_weight?.toLocaleString(), " Da"),
+        icon: Weight, color: "blue",
+      },
+      {
+        label: pair ? "pI (A / B)" : "Isoelectric Point",
+        value: pair ? `${a.isoelectric_point} / ${b.isoelectric_point}` : show(a.isoelectric_point),
+        icon: ChartNoAxesCombined, color: "peach",
+      },
       {
         label: result.pairwise ? "Identity (global)" : "Amino Acids",
         value: result.pairwise ? show(result.pairwise.global.identity_pct, "%") : "20 types",
-        icon: LocateFixed,
-        color: "lime",
+        icon: LocateFixed, color: "lime",
       },
     ];
   }

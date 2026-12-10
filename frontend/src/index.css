@@ -182,3 +182,9 @@ td small { display: block; color: #94a3b8; margin-top: 3px; }
 .identity-table th, .identity-table td, .sub-table th, .sub-table td { text-align: center; padding: 8px 10px; }
 .identity-table td, .sub-table td { font-family: "JetBrains Mono", "Fira Code", monospace; }
 .blast-chart { height: 260px; margin-bottom: 18px; }
+
+.tab-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 8px; }
+.tab-button.disabled { opacity: .45; cursor: not-allowed; }
+.tab-hint { font-size: 10px; font-weight: 600; color: #94a3b8; line-height: 1.2; text-align: center; }
+.delta-row td { color: #64748b; font-style: italic; }
+.avg-row td { font-weight: 800; background: rgba(163,230,53,.14); }

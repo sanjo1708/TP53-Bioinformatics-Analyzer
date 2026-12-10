@@ -47,10 +47,8 @@ function normalizeAnalysis(data) {
     sequenceCount,
     defaultTab: sequenceCount >= 3 ? "msa" : "basic",
     basicStats: {
-      length: data.basic_stats?.length,
-      molecularWeight: data.basic_stats?.molecular_weight,
-      pi: data.basic_stats?.isoelectric_point,
-      aminoAcids: (data.basic_stats?.amino_acid_composition || []).map((i) => [i.aa, i.count]),
+      items: data.basic_stats?.sequences || [],
+      average: data.basic_stats?.average || null,
     },
     pairwise: data.pairwise,
     msa: data.msa && {
@@ -91,13 +89,35 @@ function AnalysisDashboard({ result, onReset }) {
     }
   }
 
-  const tabs = useMemo(() => [
-    { id: "basic", label: "Basic Stats", enabled: mode !== "BLAST_XML" },
-    { id: "global", label: "Global Alignment", enabled: mode !== "BLAST_XML" && sequenceCount === 2 },
-    { id: "local", label: "Local Alignment", enabled: mode !== "BLAST_XML" && sequenceCount === 2 },
-    { id: "msa", label: "MSA", enabled: mode !== "BLAST_XML" && sequenceCount >= 3 },
-    { id: "blast", label: "BLAST Results", enabled: mode === "BLAST_XML" },
-  ], [mode, sequenceCount]);
+  const tabs = useMemo(() => {
+    const isBlast = mode === "BLAST_XML";
+    const seqOnly = "Tidak tersedia untuk BLAST XML";
+    return [
+      { id: "basic", label: "Basic Stats", enabled: !isBlast, reason: seqOnly },
+      {
+        id: "global", label: "Global Alignment",
+        enabled: !isBlast && sequenceCount === 2,
+        reason: isBlast ? seqOnly
+          : sequenceCount < 2 ? "Butuh minimal 2 sekuens"
+          : "Hanya untuk 2 sekuens. Gunakan MSA untuk ≥ 3 sekuens",
+      },
+      {
+        id: "local", label: "Local Alignment",
+        enabled: !isBlast && sequenceCount === 2,
+        reason: isBlast ? seqOnly
+          : sequenceCount < 2 ? "Butuh minimal 2 sekuens"
+          : "Hanya untuk 2 sekuens. Gunakan MSA untuk ≥ 3 sekuens",
+      },
+      {
+        id: "msa", label: "MSA",
+        enabled: !isBlast && sequenceCount >= 3,
+        reason: isBlast ? seqOnly
+          : sequenceCount < 2 ? "Butuh minimal 2 sekuens"
+          : "MSA butuh ≥ 3 sekuens. Gunakan Global/Local untuk 2 sekuens",
+      },
+      { id: "blast", label: "BLAST Results", enabled: isBlast, reason: "Butuh file BLAST XML" },
+    ];
+  }, [mode, sequenceCount]);
 
   return (
     <main className="dashboard-shell">
@@ -128,11 +148,17 @@ function AnalysisDashboard({ result, onReset }) {
           <button
             key={tab.id}
             type="button"
-            disabled={!tab.enabled}
-            className={activeTab === tab.id ? "tab-button active" : "tab-button"}
+            aria-disabled={!tab.enabled}
+            title={tab.enabled ? undefined : tab.reason}
+            className={
+              "tab-button" +
+              (activeTab === tab.id ? " active" : "") +
+              (tab.enabled ? "" : " disabled")
+            }
             onClick={() => tab.enabled && setActiveTab(tab.id)}
           >
             {tab.label}
+            {!tab.enabled && <span className="tab-hint">{tab.reason}</span>}
           </button>
         ))}
       </nav>

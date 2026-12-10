@@ -146,11 +146,15 @@ def generate_pdf_report(data: dict) -> bytes:
     basic = data.get("basic_stats")
     if basic:
         _heading(pdf, "Basic Protein Properties")
-        _table(pdf, ["Property", "Value"], [
-            ["Length", f"{basic.get('length')} aa"],
-            ["Molecular weight", f"{basic.get('molecular_weight')} Da"],
-            ["Isoelectric point", basic.get("isoelectric_point")],
-        ])
+        rows = [
+            [s["label"], f"{s['length']} aa", f"{s['molecular_weight']} Da", s["isoelectric_point"]]
+            for s in basic["sequences"]
+        ]
+        avg = basic.get("average")
+        if avg:
+            rows.append(["Average", f"{avg['length']} aa", f"{avg['molecular_weight']} Da",
+                         avg["isoelectric_point"]])
+        _table(pdf, ["Sequence", "Length", "Molecular weight", "pI"], rows)
 
     pw = data.get("pairwise")
     if pw:

@@ -21,3 +21,5 @@ cd frontend
 npm install
 npm run dev
 ```
+
+backend/tests/test_core.py (baru, jalankan dengan python -m pytest tests dari folder backend)
