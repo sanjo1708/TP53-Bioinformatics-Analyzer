@@ -3,6 +3,8 @@ import re
 
 from Bio.Blast import NCBIXML
 
+def _fmt_evalue(value: float) -> str:
+    return "0.0" if value == 0 else f"{value:.1e}"
 
 def parse_blast_xml(xml_bytes: bytes) -> dict:
     if not xml_bytes:
@@ -42,7 +44,7 @@ def parse_blast_xml(xml_bytes: bytes) -> dict:
             "organism": organism,
             "query_cover": round(query_cover, 2),
             "pct_identity": round(pct_identity, 2),
-            "e_value": f"{hsp.expect:.2e}",
+            "e_value": _fmt_evalue(hsp.expect),
             "e_value_raw": float(hsp.expect),
             "bit_score": round(float(hsp.bits), 1),
         })

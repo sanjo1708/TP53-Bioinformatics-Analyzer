@@ -56,8 +56,12 @@ def run_pairwise(seq1: dict, seq2: dict) -> dict:
     sequence2 = str(seq2["sequence"]).replace("-", "").replace("*", "").upper()
     if not sequence1 or not sequence2:
         raise ValueError("Both sequences must contain at least one amino acid")
+    
+    label1 = seq1.get("label") or seq1.get("id") or "Sequence 1"#
+    label2 = seq2.get("label") or seq2.get("id") or "Sequence 2"#
 
     return {
+        "labels": [label1, label2],#
         "global": _format_alignment(_best_alignment(sequence1, sequence2, False)),
         "local": _format_alignment(_best_alignment(sequence1, sequence2, True)),
     }

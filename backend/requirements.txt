@@ -5,3 +5,5 @@ biopython
 numpy
 fpdf2
 requests
+matplotlib
+pytest
