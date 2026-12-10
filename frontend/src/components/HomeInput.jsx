@@ -76,7 +76,7 @@ export default function HomeInput({ onAccessions, onFile, onDemo, serverError })
         <div className="brand-mark neu-convex"><Dna size={28} /></div>
         <div>
           <p className="eyebrow">TP53 WORKSPACE</p>
-          <h1>Integrative Bioinformatics Analyzer</h1>
+          <h1>Sanjo Bioinformatics Analyzer</h1>
         </div>
       </div>
 
